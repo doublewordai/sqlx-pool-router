@@ -154,21 +154,12 @@ Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>
 - Tests before publishing
 - Publishes to crates.io using `CARGO_REGISTRY_TOKEN`
 
-**Release Please** (`.github/workflows/release-please.yaml`):
-- Automatically creates release PRs based on conventional commits
-- Updates CHANGELOG.md
-- Bumps version in Cargo.toml
-
 ### Publishing Process
 
-Managed by Release Please:
-
-1. Merge PRs to main (using conventional commits)
-2. Release Please creates/updates a release PR
-3. Review and merge the release PR
-4. Release Please creates a GitHub release
-5. Release workflow publishes to crates.io
-6. docs.rs automatically builds documentation
+1. Bump the version in `Cargo.toml` (and add a CHANGELOG.md entry) in a normal PR
+2. After it merges, create a GitHub release tagged `v<version>` on that commit
+3. Release workflow publishes to crates.io
+4. docs.rs automatically builds documentation
 
 **Manual publishing** (if needed):
 ```bash
