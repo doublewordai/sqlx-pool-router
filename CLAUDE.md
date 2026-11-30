@@ -149,24 +149,13 @@ Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>
 - Test job: Runs `cargo test --all-features` with PostgreSQL 16
 - Lint job: Runs `cargo fmt --check` and `cargo clippy`
 
-**Release Workflow** (`.github/workflows/release.yml`):
-- Runs on published GitHub releases
-- Tests before publishing
-- Publishes to crates.io using `CARGO_REGISTRY_TOKEN`
+### Publishing
 
-### Publishing Process
+Not published to crates.io any more (the last release there is 1.0.0). Consumers depend on a commit:
 
-1. Bump the version in `Cargo.toml` (and add a CHANGELOG.md entry) in a normal PR
-2. After it merges, create a GitHub release tagged `v<version>` on that commit
-3. Release workflow publishes to crates.io
-4. docs.rs automatically builds documentation
-
-**Manual publishing** (if needed):
-```bash
-cargo publish
+```toml
+sqlx-pool-router = { git = "https://github.com/doublewordai/sqlx-pool-router", rev = "<commit sha>" }
 ```
-
-Requires `CARGO_REGISTRY_TOKEN` environment variable or `cargo login`.
 
 ## Common Tasks
 

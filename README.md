@@ -1,6 +1,5 @@
 # sqlx-pool-router
 
-[![Crates.io](https://img.shields.io/crates/v/sqlx-pool-router.svg)](https://crates.io/crates/sqlx-pool-router)
 [![Documentation](https://docs.rs/sqlx-pool-router/badge.svg)](https://docs.rs/sqlx-pool-router)
 [![License](https://img.shields.io/crates/l/sqlx-pool-router.svg)](https://github.com/doublewordai/sqlx-pool-router#license)
 
@@ -22,7 +21,8 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-sqlx-pool-router = "0.1"
+# Not published to crates.io any more: pin a commit.
+sqlx-pool-router = { git = "https://github.com/doublewordai/sqlx-pool-router", rev = "<commit sha>" }
 sqlx = { version = "0.8", features = ["postgres", "runtime-tokio"] }
 ```
 
