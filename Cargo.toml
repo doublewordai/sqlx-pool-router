@@ -2,6 +2,7 @@
 name = "sqlx-pool-router"
 version = "1.0.0"
 edition = "2021"
+rust-version = "1.94"
 authors = ["fergus.finn@doubleword.ai"]
 description = "Lightweight SQLx PostgreSQL connection pool routing for primary/replica separation"
 license = "MIT OR Apache-2.0"
@@ -15,12 +16,16 @@ arc-swap = "1"
 async-stream = "0.3"
 either = "1"
 futures-util = { version = "0.3", default-features = false, features = ["alloc", "async-await-macro"] }
-sqlx = { version = "0.8", default-features = false, features = ["postgres"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["postgres"] }
+
+# Keep Executor::describe enabled in both the core trait and PostgreSQL driver,
+# including builds without SQLx macros or this crate's dev-dependencies.
+sqlx-postgres = { version = "0.9.1", features = ["offline"] }
 
 [dev-dependencies]
 tokio = { version = "1.0", features = ["full"] }
 url = "2.5"
-sqlx = { version = "0.8", features = ["postgres", "macros", "runtime-tokio"] }
+sqlx = { version = "0.9.1", features = ["postgres", "macros", "runtime-tokio"] }
 
 [package.metadata.docs.rs]
 all-features = true

@@ -154,7 +154,7 @@ use futures_util::future::BoxFuture;
 use futures_util::stream::BoxStream;
 use futures_util::TryStreamExt;
 use sqlx::postgres::PgPool;
-use sqlx::{Database, Describe, Error as SqlxError, Execute, Executor, Postgres};
+use sqlx::{Database, Describe, Error as SqlxError, Execute, Executor, Postgres, SqlStr};
 
 /// A cheap, owned handle to a `PgPool`.
 ///
@@ -254,11 +254,14 @@ impl<'p> Executor<'p> for PoolHandle {
         })
     }
 
-    fn prepare_with<'e, 'q: 'e>(
+    fn prepare_with<'e>(
         self,
-        sql: &'q str,
+        sql: SqlStr,
         parameters: &'e [<Self::Database as Database>::TypeInfo],
-    ) -> BoxFuture<'e, Result<<Self::Database as Database>::Statement<'q>, SqlxError>> {
+    ) -> BoxFuture<'e, Result<<Self::Database as Database>::Statement, SqlxError>>
+    where
+        'p: 'e,
+    {
         let pool = self.0;
         Box::pin(async move {
             let mut connection = pool.acquire().await?;
@@ -267,10 +270,10 @@ impl<'p> Executor<'p> for PoolHandle {
     }
 
     #[doc(hidden)]
-    fn describe<'e, 'q: 'e>(
-        self,
-        sql: &'q str,
-    ) -> BoxFuture<'e, Result<Describe<Self::Database>, SqlxError>> {
+    fn describe<'e>(self, sql: SqlStr) -> BoxFuture<'e, Result<Describe<Self::Database>, SqlxError>>
+    where
+        'p: 'e,
+    {
         let pool = self.0;
         Box::pin(async move {
             let mut connection = pool.acquire().await?;
@@ -310,19 +313,22 @@ impl<'p> Executor<'p> for &'_ PoolHandle {
         self.clone().fetch_optional(query)
     }
 
-    fn prepare_with<'e, 'q: 'e>(
+    fn prepare_with<'e>(
         self,
-        sql: &'q str,
+        sql: SqlStr,
         parameters: &'e [<Self::Database as Database>::TypeInfo],
-    ) -> BoxFuture<'e, Result<<Self::Database as Database>::Statement<'q>, SqlxError>> {
+    ) -> BoxFuture<'e, Result<<Self::Database as Database>::Statement, SqlxError>>
+    where
+        'p: 'e,
+    {
         self.clone().prepare_with(sql, parameters)
     }
 
     #[doc(hidden)]
-    fn describe<'e, 'q: 'e>(
-        self,
-        sql: &'q str,
-    ) -> BoxFuture<'e, Result<Describe<Self::Database>, SqlxError>> {
+    fn describe<'e>(self, sql: SqlStr) -> BoxFuture<'e, Result<Describe<Self::Database>, SqlxError>>
+    where
+        'p: 'e,
+    {
         self.clone().describe(sql)
     }
 }
@@ -633,19 +639,22 @@ impl<'p> Executor<'p> for &'_ DbPools {
         self.write().fetch_optional(query)
     }
 
-    fn prepare_with<'e, 'q: 'e>(
+    fn prepare_with<'e>(
         self,
-        sql: &'q str,
+        sql: SqlStr,
         parameters: &'e [<Self::Database as Database>::TypeInfo],
-    ) -> BoxFuture<'e, Result<<Self::Database as Database>::Statement<'q>, SqlxError>> {
+    ) -> BoxFuture<'e, Result<<Self::Database as Database>::Statement, SqlxError>>
+    where
+        'p: 'e,
+    {
         self.write().prepare_with(sql, parameters)
     }
 
     #[doc(hidden)]
-    fn describe<'e, 'q: 'e>(
-        self,
-        sql: &'q str,
-    ) -> BoxFuture<'e, Result<Describe<Self::Database>, SqlxError>> {
+    fn describe<'e>(self, sql: SqlStr) -> BoxFuture<'e, Result<Describe<Self::Database>, SqlxError>>
+    where
+        'p: 'e,
+    {
         self.write().describe(sql)
     }
 }
@@ -808,19 +817,22 @@ impl<'p> Executor<'p> for &'_ DynPools {
         self.write().fetch_optional(query)
     }
 
-    fn prepare_with<'e, 'q: 'e>(
+    fn prepare_with<'e>(
         self,
-        sql: &'q str,
+        sql: SqlStr,
         parameters: &'e [<Self::Database as Database>::TypeInfo],
-    ) -> BoxFuture<'e, Result<<Self::Database as Database>::Statement<'q>, SqlxError>> {
+    ) -> BoxFuture<'e, Result<<Self::Database as Database>::Statement, SqlxError>>
+    where
+        'p: 'e,
+    {
         self.write().prepare_with(sql, parameters)
     }
 
     #[doc(hidden)]
-    fn describe<'e, 'q: 'e>(
-        self,
-        sql: &'q str,
-    ) -> BoxFuture<'e, Result<Describe<Self::Database>, SqlxError>> {
+    fn describe<'e>(self, sql: SqlStr) -> BoxFuture<'e, Result<Describe<Self::Database>, SqlxError>>
+    where
+        'p: 'e,
+    {
         self.write().describe(sql)
     }
 }
@@ -979,30 +991,34 @@ impl PoolProvider for TestDbPools {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sqlx::postgres::PgPoolOptions;
+    use sqlx::{postgres::PgPoolOptions, AssertSqlSafe};
 
     /// Helper to create a test database and return its pool and name
     async fn create_test_db(admin_pool: &PgPool, suffix: &str) -> (PgPool, String) {
         let db_name = format!("test_dbpools_{}", suffix);
 
         // Clean up if exists
-        sqlx::query(&format!(
-            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{}'",
-            db_name
-        ))
+        sqlx::query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1")
+            .bind(db_name.as_str())
+            .execute(admin_pool)
+            .await
+            .ok();
+        sqlx::query(AssertSqlSafe(format!(
+            "DROP DATABASE IF EXISTS \"{}\"",
+            db_name.replace('"', "\"\"")
+        )))
         .execute(admin_pool)
         .await
-        .ok();
-        sqlx::query(&format!("DROP DATABASE IF EXISTS {}", db_name))
-            .execute(admin_pool)
-            .await
-            .unwrap();
+        .unwrap();
 
         // Create fresh database
-        sqlx::query(&format!("CREATE DATABASE {}", db_name))
-            .execute(admin_pool)
-            .await
-            .unwrap();
+        sqlx::query(AssertSqlSafe(format!(
+            "CREATE DATABASE \"{}\"",
+            db_name.replace('"', "\"\"")
+        )))
+        .execute(admin_pool)
+        .await
+        .unwrap();
 
         // Connect to it
         let url = build_test_url(&db_name);
@@ -1017,7 +1033,8 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        sqlx::query(&format!("INSERT INTO db_marker VALUES ('{}')", db_name))
+        sqlx::query("INSERT INTO db_marker VALUES ($1)")
+            .bind(&db_name)
             .execute(&pool)
             .await
             .unwrap();
@@ -1026,17 +1043,18 @@ mod tests {
     }
 
     async fn drop_test_db(admin_pool: &PgPool, db_name: &str) {
-        sqlx::query(&format!(
-            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{}'",
-            db_name
-        ))
-        .execute(admin_pool)
-        .await
-        .ok();
-        sqlx::query(&format!("DROP DATABASE IF EXISTS {}", db_name))
+        sqlx::query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1")
+            .bind(db_name)
             .execute(admin_pool)
             .await
             .ok();
+        sqlx::query(AssertSqlSafe(format!(
+            "DROP DATABASE IF EXISTS \"{}\"",
+            db_name.replace('"', "\"\"")
+        )))
+        .execute(admin_pool)
+        .await
+        .ok();
     }
 
     fn build_test_url(database: &str) -> String {
@@ -1287,7 +1305,7 @@ mod tests {
 
         // prepare path
         use sqlx::Statement as _;
-        let stmt = sqlx::Executor::prepare(handle.clone(), "SELECT $1::int")
+        let stmt = sqlx::Executor::prepare(handle.clone(), SqlStr::from_static("SELECT $1::int"))
             .await
             .unwrap();
         let prepared: (i32,) = stmt.query_as().bind(9).fetch_one(handle).await.unwrap();
