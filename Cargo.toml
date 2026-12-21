@@ -18,8 +18,9 @@ either = "1"
 futures-util = { version = "0.3", default-features = false, features = ["alloc", "async-await-macro"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["postgres"] }
 
-# Executor::describe must remain available when consumers enable SQLx macros.
-sqlx-core = { version = "0.9.1", features = ["offline"] }
+# Keep Executor::describe enabled in both the core trait and PostgreSQL driver,
+# including builds without SQLx macros or this crate's dev-dependencies.
+sqlx-postgres = { version = "0.9.1", features = ["offline"] }
 
 [dev-dependencies]
 tokio = { version = "1.0", features = ["full"] }
